@@ -1,147 +1,150 @@
-<!DOCTYPE html>
-<html lang="en-us">
-
+<!doctype html>
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <base href="https://cdn.jsdelivr.net/gh/woahhcrackers/BATIMWeb@main/">
-  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-  <title>Unity Web Player | Bendy and the Ink Machine</title>
-  <link rel="shortcut icon" href="TemplateData/favicon.ico">
-  <link rel="stylesheet" href="TemplateData/style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bendy and the Ink Machine</title>
+<style>
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+body { margin:0; font:16px/1.45 system-ui,sans-serif; color:#ffecc8; background:#100f0d }
+#unity-canvas { display:block; width:100vw; height:100vh; height:100dvh; background:#100f0d }
+#panel { position:fixed; inset:0; display:grid; place-items:center; padding:1rem; overflow:auto; background:#100f0d }
+section { width:min(100%,26rem); padding:1.5rem; border:1px solid #65553f; border-radius:.5rem; background:#201d18 }
+h1 { margin:0 0 1.2rem; font-size:1.6rem }
+select,button { font:inherit; padding:.55rem .8rem; color:#201d18; background:#ffdfa5; border:0; border-radius:.3rem }
+select { display:block; width:100%; margin:.3rem 0 .8rem }
+p { margin:.7rem 0 }
+a { color:#ffdfa5 }
+progress { width:100% }
+#status { overflow-wrap:anywhere }
+</style>
 </head>
-
 <body>
-  <div id="unity-container" class="unity-desktop">
-    <canvas id="unity-canvas" width=1280 height=720 tabindex="-1"></canvas>
-    <div id="unity-loading-bar">
-      <div id="unity-logo"></div>
-        <div id="unity-progress-bar-full"></div>
-      </div>
-    </div>
-    <div id="unity-warning"> </div>
-    <div id="unity-footer">
-      <div id="unity-logo-title-footer"></div>
-      <div id="unity-fullscreen-button"></div>
-      <div id="unity-build-title">Bendy and the Ink Machine</div>
-    </div>
-  </div>
-  	            <script>
-      window.fileMergerConfig = {
-        files: [
-          { name: 'bend.data', parts: 29 },
-          { name: 'bend.wasm', parts: 2 },
-        ],
-        basePath: 'Build/',
-        debug: true
-      };  
-  </script>
-  <script src="https://cdn.jsdelivr.net/gh/woahhcrackers/BATIMWeb@main/merge.js"></script>
-  <script>
-    var canvas = document.querySelector("#unity-canvas");
-
-    // Shows a temporary message banner/ribbon for a few seconds, or
-    // a permanent error message on top of the canvas if type=='error'.
-    // If type=='warning', a yellow highlight color is used.
-    // Modify or remove this function to customize the visually presented
-    // way that non-critical warnings and error messages are presented to the
-    // user.
-    function unityShowBanner(msg, type) {
-      var warningBanner = document.querySelector("#unity-warning");
-
-      function updateBannerVisibility() {
-        warningBanner.style.display = warningBanner.children.length ? 'block' : 'none';
-      }
-      var div = document.createElement('div');
-      div.innerHTML = msg;
-      warningBanner.appendChild(div);
-      if (type == 'error') div.style = 'background: red; padding: 10px;';
-      else {
-        if (type == 'warning') div.style = 'background: yellow; padding: 10px;';
-        setTimeout(function() {
-          warningBanner.removeChild(div);
-          updateBannerVisibility();
-        }, 5000);
-      }
-      updateBannerVisibility();
-    }
-
-    var buildUrl = "Build";
-    var loaderUrl = buildUrl + "/bend.loader.js";
-    var config = {
-      arguments: [],
-      dataUrl: buildUrl + "/bend.data",
-      frameworkUrl: buildUrl + "/bend.framework.js",
-      codeUrl: buildUrl + "/bend.wasm",
-      streamingAssetsUrl: "StreamingAssets",
-      companyName: "crackers",
-      productName: "Bendy and the Ink Machine",
-      productVersion: "0.0.2",
-      showBanner: unityShowBanner,
-      // errorHandler: function(err, url, line) {
-      //    alert("error " + err + " occurred at line " + line);
-      //    // Return 'true' if you handled this error and don't want Unity
-      //    // to process it further, 'false' otherwise.
-      //    return true;
-      // },
-    };
-
-    // By default, Unity keeps WebGL canvas render target size matched with
-    // the DOM size of the canvas element (scaled by window.devicePixelRatio)
-    // Set this to false if you want to decouple this synchronization from
-    // happening inside the engine, and you would instead like to size up
-    // the canvas DOM size and WebGL render target sizes yourself.
-    // config.matchWebGLToCanvasSize = false;
-
-    // If you would like all file writes inside Unity Application.persistentDataPath
-    // directory to automatically persist so that the contents are remembered when
-    // the user revisits the site the next time, uncomment the following line:
-    // config.autoSyncPersistentDataPath = true;
-    // This autosyncing is currently not the default behavior to avoid regressing
-    // existing user projects that might rely on the earlier manual
-    // JS_FileSystem_Sync() behavior, but in future Unity version, this will be
-    // expected to change.
-
-    if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
-      // Mobile device style: fill the whole browser client area with the game canvas:
-
-      var meta = document.createElement('meta');
-      meta.name = 'viewport';
-      meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
-      document.getElementsByTagName('head')[0].appendChild(meta);
-      document.querySelector("#unity-container").className = "unity-mobile";
-      canvas.className = "unity-mobile";
-
-      // To lower canvas resolution on mobile devices to gain some
-      // performance, uncomment the following line:
-      config.devicePixelRatio = 1;
-
-
-    } else {
-      // Desktop style: Render the game canvas in a window that can be maximized to fullscreen:
-      canvas.style.width = "105vw";
-      canvas.style.height = "105vh";
-    }
-
-    document.querySelector("#unity-loading-bar").style.display = "block";
-
-    var script = document.createElement("script");
-    script.src = loaderUrl;
-    script.onload = () => {
-      createUnityInstance(canvas, config, (progress) => {
-        document.querySelector("#unity-progress-bar-full").style.width = 100 * progress + "%";
-      }).then((unityInstance) => {
-        document.querySelector("#unity-loading-bar").style.display = "none";
-        document.querySelector("#unity-fullscreen-button").onclick = () => {
-          unityInstance.SetFullscreen(1);
-        };
-
-      }).catch((message) => {
-        alert(message);
-      });
-    };
-
-    document.body.appendChild(script);
-  </script>
+<canvas id="unity-canvas" tabindex="-1" aria-label="Game"></canvas>
+<main id="panel"><section>
+<h1>Bendy and the Ink Machine</h1>
+<label for="preset">Performance preset</label>
+<select id="preset">
+<option value="celeron">Celeron · up to 640 × 360</option>
+<option value="balanced">Balanced · up to 960 × 540</option>
+<option value="quality">Quality · up to 1920 × 1080</option>
+</select>
+<button type="button" id="launch">Play</button>
+<button type="button" id="fullscreen">Fullscreen</button>
+<p id="status" role="status"></p><progress id="progress" hidden></progress>
+<p>Web port by crackers and slqnt<br>Chromebook edition by Abool</p>
+<small><a href="https://www.gn-math.dev/" target="_blank" rel="noopener">gn-math</a> · <a href="https://docs.google.com/document/d/1_FmH3BlSBQI7FGgAQL59-ZPe8eCxs35wel6JUyVaG8Q/" target="_blank" rel="noopener">ugs</a></small>
+</section></main>
+<script>
+"use strict";
+const element = id => document.getElementById(id);
+const canvas = element("unity-canvas");
+const select = element("preset");
+const profiles = { celeron:[640,360], balanced:[960,540], quality:[1920,1080] };
+const preference = "batim-render-preset";
+try {
+  const saved = localStorage.getItem(preference);
+  if (Object.hasOwn(profiles,saved)) select.value = saved;
+} catch {}
+function fitCanvas() {
+  const width = Math.max(1,canvas.clientWidth);
+  const height = Math.max(1,canvas.clientHeight);
+  const [long,short] = profiles[select.value];
+  const scale = Math.min(window.devicePixelRatio || 1, long/Math.max(width,height), short/Math.min(width,height));
+  const w = Math.max(1,Math.floor(width*scale));
+  const h = Math.max(1,Math.floor(height*scale));
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+}
+window.addEventListener("resize",fitCanvas);
+select.onchange = () => {
+  try { localStorage.setItem(preference,select.value); } catch {}
+  fitCanvas();
+};
+fitCanvas();
+const launch = element("launch"), status = element("status"), progress = element("progress");
+const fullscreen = element("fullscreen");
+fullscreen.hidden = !document.fullscreenEnabled;
+fullscreen.onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch (error) { status.textContent = error.message; }
+};
+const root = new URL("./",location.href);
+const partSize = 19922944;
+const dataParts = 29, wasmParts = 2;
+const dataTail = 18117463, wasmTail = 4303973;
+const totalBytes = (dataParts + wasmParts - 2)*partSize + dataTail + wasmTail;
+let loaded = 0;
+async function readParts(filename,count,tail,type,signal) {
+  const pieces = [];
+  for (let part=1; part<=count; part++) {
+    const path = "Build/"+filename+"."+String(part).padStart(3,"0");
+    const response = await fetch(new URL(path,root),{signal});
+    if (!response.ok) throw new Error(path+" returned HTTP "+response.status);
+    const blob = await response.blob();
+    if (blob.size !== (part === count ? tail : partSize)) throw new Error("Incomplete download of "+path);
+    pieces.push(blob);
+    if (signal.aborted) throw new Error("Download cancelled");
+    loaded += blob.size;
+    progress.value = loaded/totalBytes;
+    status.textContent = "Downloading game · "+Math.floor(progress.value*100)+"%";
+  }
+  return new Blob(pieces,{type});
+}
+function loadScript(path) {
+  return new Promise((resolve,reject) => {
+    const script = document.createElement("script");
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("Could not load "+path));
+    script.src = new URL(path,root);
+    document.head.appendChild(script);
+  });
+}
+launch.onclick = async () => {
+  launch.disabled = true;
+  select.disabled = true;
+  progress.hidden = false;
+  progress.max = 1;
+  progress.value = 0;
+  status.textContent = "Downloading game…";
+  const controller = new AbortController();
+  const urls = [];
+  try {
+    const [data,wasm] = await Promise.all([
+      readParts("bend.data",dataParts,dataTail,"application/octet-stream",controller.signal),
+      readParts("bend.wasm",wasmParts,wasmTail,"application/wasm",controller.signal),
+      loadScript("Build/bend.loader.js")
+    ]);
+    urls.push(URL.createObjectURL(data),URL.createObjectURL(wasm));
+    status.textContent = "Starting Unity…";
+    await createUnityInstance(canvas,{
+      dataUrl:urls[0], codeUrl:urls[1],
+      frameworkUrl:new URL("Build/bend.framework.js",root).href,
+      streamingAssetsUrl:new URL("StreamingAssets",root).href,
+      companyName:"crackers", productName:"Bendy and the Ink Machine", productVersion:"0.0.2",
+      matchWebGLToCanvasSize:false,
+      showBanner:(message,type) => { if (type === "error") showFailure(message); else console.warn(message); }
+    },value => { progress.value = value; });
+    element("panel").hidden = true;
+    canvas.focus();
+  } catch (error) {
+    controller.abort();
+    showFailure(error.message || String(error));
+  } finally {
+    for (const url of urls) URL.revokeObjectURL(url);
+  }
+};
+function showFailure(message) {
+  element("panel").hidden = false;
+  status.textContent = message;
+  progress.hidden = true;
+  launch.textContent = "Reload and retry";
+  launch.disabled = false;
+  launch.onclick = () => location.reload();
+}
+</script>
 </body>
-
 </html>
