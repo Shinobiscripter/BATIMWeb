@@ -1,0 +1,49 @@
+name: Verify WebGL startup
+on:
+  push:
+    paths:
+      - index.html
+      - Build/**
+      - .github/workflows/verify-webgl.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the game in Chromium
+        shell: bash
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 > "$RUNNER_TEMP/batim-http.log" 2>&1 &
+          python3 -m venv "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/pip" install --quiet playwright==1.55.0
+          "$RUNNER_TEMP/browser/bin/python" - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as runtime:
+              browser = runtime.chromium.launch(channel="chrome", args=[
+                  "--enable-webgl", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+                  "--autoplay-policy=no-user-gesture-required"
+              ])
+              page = browser.new_page(viewport={"width": 1366, "height": 768}, device_scale_factor=2)
+              page.on("pageerror", lambda error: print(error, flush=True))
+              page.goto("http://127.0.0.1:8000")
+              assert page.locator("#preset").input_value() == "celeron"
+              assert page.get_by_text("Chromebook edition by Abool").is_visible()
+              page.select_option("#preset", "balanced")
+              page.reload()
+              assert page.locator("#preset").input_value() == "balanced"
+              page.select_option("#preset", "celeron")
+              page.get_by_role("button", name="Play", exact=True).click()
+              page.wait_for_function(
+                  "document.querySelector('#panel').hidden || document.querySelector('#launch').textContent.includes('retry')",
+                  timeout=360000
+              )
+              assert page.locator("#panel").is_hidden(), page.locator("#status").text_content()
+              size = page.locator("canvas").evaluate("(c) => [c.width,c.height]")
+              assert 620 <= size[0] <= 640 and 345 <= size[1] <= 360, size
+              print("Unity started with render buffer", size)
+              browser.close()
+          PY
