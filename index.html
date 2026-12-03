@@ -126,7 +126,7 @@ try {
 function fitCanvas() {
   const width = Math.max(1,canvas.clientWidth);
   const height = Math.max(1,canvas.clientHeight);
-  const [long,short] = profiles[select.value];
+  const [long,short] = Object.hasOwn(profiles,select.value) ? profiles[select.value] : profiles.celeron;
   const scale = Math.min(window.devicePixelRatio || 1, long/Math.max(width,height), short/Math.min(width,height));
   const w = Math.max(1,Math.floor(width*scale));
   const h = Math.max(1,Math.floor(height*scale));
@@ -188,6 +188,13 @@ launch.onclick = async () => {
   status.textContent = "Downloading game…";
   const controller = new AbortController();
   const urls = [];
+  let failed = false;
+  function fail(message) {
+    if (failed) return;
+    failed = true;
+    controller.abort();
+    showFailure(message);
+  }
   try {
     const [data,wasm] = await Promise.all([
       readParts("bend.data",dataParts,dataTail,"application/octet-stream",controller.signal),
@@ -196,19 +203,20 @@ launch.onclick = async () => {
     ]);
     urls.push(URL.createObjectURL(data),URL.createObjectURL(wasm));
     status.textContent = "Starting Unity…";
+    progress.removeAttribute("value");
     await createUnityInstance(canvas,{
       dataUrl:urls[0], codeUrl:urls[1],
       frameworkUrl:new URL("Build/bend.framework.js",root).href,
       streamingAssetsUrl:new URL("StreamingAssets",root).href,
       companyName:"crackers", productName:"Bendy and the Ink Machine", productVersion:"0.0.2",
       matchWebGLToCanvasSize:false,
-      showBanner:(message,type) => { if (type === "error") showFailure(message); else console.warn(message); }
-    },value => { progress.value = value; });
+      showBanner:(message,type) => { if (type === "error") fail(message); else console.warn(message); }
+    },value => { if (!failed) progress.value = value; });
+    if (failed) return;
     element("panel").hidden = true;
     canvas.focus();
   } catch (error) {
-    controller.abort();
-    showFailure(error.message || String(error));
+    fail(error?.message || String(error));
   } finally {
     for (const url of urls) URL.revokeObjectURL(url);
   }
@@ -220,6 +228,7 @@ function showFailure(message) {
   launch.textContent = "Reload and retry";
   launch.disabled = false;
   launch.onclick = () => location.reload();
+  launch.focus();
 }
 </script>
 </body>
