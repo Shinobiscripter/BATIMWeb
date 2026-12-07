@@ -153,22 +153,80 @@ const partSize = 19922944;
 const dataParts = 29, wasmParts = 2;
 const dataTail = 18117463, wasmTail = 4303973;
 const totalBytes = (dataParts + wasmParts - 2)*partSize + dataTail + wasmTail;
+const maxParallelDownloads = 3;
+const maxChunkAttempts = 3;
 let loaded = 0;
-async function readParts(filename,count,tail,type,signal) {
-  const pieces = [];
-  for (let part=1; part<=count; part++) {
-    const path = "Build/"+filename+"."+String(part).padStart(3,"0");
-    const response = await fetch(new URL(path,root),{signal});
-    if (!response.ok) throw new Error(path+" returned HTTP "+response.status);
-    const blob = await response.blob();
-    if (blob.size !== (part === count ? tail : partSize)) throw new Error("Incomplete download of "+path);
-    pieces.push(blob);
-    if (signal.aborted) throw new Error("Download cancelled");
-    loaded += blob.size;
-    progress.value = loaded/totalBytes;
-    status.textContent = "Downloading game · "+Math.floor(progress.value*100)+"%";
+
+function waitForRetry(ms,signal) {
+  signal.throwIfAborted();
+  return new Promise((resolve,reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort",onAbort);
+      resolve();
+    },ms);
+    signal.addEventListener("abort",onAbort,{once:true});
+  });
+}
+
+async function downloadChunk(path,expectedSize,signal) {
+  for (let attempt=0; attempt<maxChunkAttempts; attempt++) {
+    signal.throwIfAborted();
+    try {
+      const response = await fetch(new URL(path,root),{
+        signal,
+        cache:attempt === 0 ? "default" : "reload"
+      });
+      if (!response.ok) {
+        const error = new Error(path+" returned HTTP "+response.status);
+        error.retryable = response.status === 408 || response.status === 429 || response.status >= 500;
+        if (response.body) void response.body.cancel().catch(() => {});
+        throw error;
+      }
+      const blob = await response.blob();
+      signal.throwIfAborted();
+      if (blob.size !== expectedSize) throw new Error("Incomplete download of "+path);
+      return blob;
+    } catch (error) {
+      if (signal.aborted || error?.retryable === false || attempt === maxChunkAttempts - 1) {
+        if (signal.aborted) throw error;
+        if (error instanceof TypeError) throw new Error("Could not download "+path,{cause:error});
+        throw error;
+      }
+      await waitForRetry(400 * 2**attempt,signal);
+    }
   }
-  return new Blob(pieces,{type});
+}
+
+async function downloadBuild(signal) {
+  const data = new Array(dataParts), wasm = new Array(wasmParts);
+  const jobs = [];
+  function addParts(filename,pieces,tail) {
+    for (let index=0; index<pieces.length; index++) {
+      const path = "Build/"+filename+"."+String(index+1).padStart(3,"0");
+      jobs.push({path,pieces,index,size:index === pieces.length - 1 ? tail : partSize});
+    }
+  }
+  addParts("bend.wasm",wasm,wasmTail);
+  addParts("bend.data",data,dataTail);
+  let next = 0;
+  async function worker() {
+    while (!signal.aborted && next < jobs.length) {
+      const {path,pieces,index,size} = jobs[next++];
+      const blob = await downloadChunk(path,size,signal);
+      signal.throwIfAborted();
+      pieces[index] = blob;
+      loaded += blob.size;
+      progress.value = loaded/totalBytes;
+      status.textContent = "Downloading game · "+Math.floor(progress.value*100)+"%";
+    }
+  }
+  await Promise.all(Array.from({length:maxParallelDownloads},worker));
+  signal.throwIfAborted();
+  return [new Blob(data,{type:"application/octet-stream"}),new Blob(wasm,{type:"application/wasm"})];
 }
 function loadScript(path) {
   return new Promise((resolve,reject) => {
@@ -196,12 +254,12 @@ launch.onclick = async () => {
     showFailure(message);
   }
   try {
-    const [data,wasm] = await Promise.all([
-      readParts("bend.data",dataParts,dataTail,"application/octet-stream",controller.signal),
-      readParts("bend.wasm",wasmParts,wasmTail,"application/wasm",controller.signal),
+    const [[data,wasm]] = await Promise.all([
+      downloadBuild(controller.signal),
       loadScript("Build/bend.loader.js")
     ]);
-    urls.push(URL.createObjectURL(data),URL.createObjectURL(wasm));
+    urls.push(URL.createObjectURL(data));
+    urls.push(URL.createObjectURL(wasm));
     status.textContent = "Starting Unity…";
     progress.removeAttribute("value");
     await createUnityInstance(canvas,{
